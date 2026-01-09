@@ -49,6 +49,7 @@ export default function App() {
   const [showModal, setShowModal] = useState(false);
   const [inputMode, setInputMode] = useState('production'); 
   const [showCoopModal, setShowCoopModal] = useState(false);
+  const [syncStatus, setSyncStatus] = useState({ type: 'idle', message: '' });
   
   // State untuk Data Kandang
   const [coops, setCoops] = useState([]);
@@ -82,6 +83,7 @@ export default function App() {
   useEffect(() => {
     const loadData = async () => {
       try {
+        setSyncStatus({ type: 'loading', message: 'Sinkronisasi data...' });
         const coopSnap = await getDocs(collection(db, 'coops'));
         const loadedCoops = coopSnap.docs.map((docSnap) => {
           const data = docSnap.data();
@@ -96,9 +98,11 @@ export default function App() {
           return { ...data, id: data.id ?? Number(docSnap.id) };
         });
         setRecords(loadedRecords);
+        setSyncStatus({ type: 'success', message: 'Data tersinkron' });
       } catch (err) {
         console.error(err);
         setLoadError('Gagal memuat data dari Firebase. Cek konfigurasi dan izin Firestore.');
+        setSyncStatus({ type: 'error', message: 'Sinkronisasi gagal' });
       }
     };
 
@@ -143,13 +147,16 @@ export default function App() {
     if (!newCoopName.trim()) return;
     const newCoop = { id: Date.now(), name: newCoopName.trim() };
     try {
+      setSyncStatus({ type: 'loading', message: 'Menyimpan kandang...' });
       await setDoc(doc(db, 'coops', String(newCoop.id)), newCoop);
       setCoops((prev) => [newCoop, ...prev]);
       setNewCoopName('');
       setShowCoopModal(false);
+      setSyncStatus({ type: 'success', message: 'Kandang tersimpan' });
     } catch (err) {
       console.error(err);
       alert('Gagal menambah kandang. Coba lagi.');
+      setSyncStatus({ type: 'error', message: 'Simpan kandang gagal' });
     }
   };
 
@@ -165,15 +172,18 @@ export default function App() {
     // Menggunakan window.confirm untuk memastikan kompatibilitas
     if(window.confirm(message)) {
       try {
+        setSyncStatus({ type: 'loading', message: 'Menghapus kandang...' });
         await deleteDoc(doc(db, 'coops', String(id)));
         setCoops((prev) => prev.filter(c => c.id !== id));
         // Jika kandang yang dihapus sedang dipilih di filter, kembalikan ke 'all'
         if (parseInt(selectedCoopId) === id) {
           setSelectedCoopId('all');
         }
+        setSyncStatus({ type: 'success', message: 'Kandang terhapus' });
       } catch (err) {
         console.error(err);
         alert('Gagal menghapus kandang. Coba lagi.');
+        setSyncStatus({ type: 'error', message: 'Hapus kandang gagal' });
       }
     }
   };
@@ -221,12 +231,15 @@ export default function App() {
     };
     
     try {
+      setSyncStatus({ type: 'loading', message: 'Menyimpan data...' });
       await setDoc(doc(db, 'records', String(newRecord.id)), newRecord);
       setRecords((prev) => [newRecord, ...prev]);
       setShowModal(false);
+      setSyncStatus({ type: 'success', message: 'Data tersimpan' });
     } catch (err) {
       console.error(err);
       alert('Gagal menyimpan data. Coba lagi.');
+      setSyncStatus({ type: 'error', message: 'Simpan data gagal' });
     }
   };
 
@@ -234,11 +247,14 @@ export default function App() {
     // Menggunakan window.confirm
     if(window.confirm('Yakin ingin menghapus data ini?')) {
       try {
+        setSyncStatus({ type: 'loading', message: 'Menghapus data...' });
         await deleteDoc(doc(db, 'records', String(id)));
         setRecords((prev) => prev.filter(r => r.id !== id));
+        setSyncStatus({ type: 'success', message: 'Data terhapus' });
       } catch (err) {
         console.error(err);
         alert('Gagal menghapus data. Coba lagi.');
+        setSyncStatus({ type: 'error', message: 'Hapus data gagal' });
       }
     }
   };
@@ -635,7 +651,14 @@ export default function App() {
       <header className="bg-amber-600 text-white shadow-lg sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2"><div className="bg-white p-1.5 rounded-lg"><Feather className="text-amber-600" size={24} /></div><div className="hidden sm:block"><h1 className="text-xl font-bold tracking-tight">Ayam Petelur Barokah by Rofi_AT</h1><p className="text-xs text-amber-100 -mt-1">Sistem Terpusat</p></div></div>
-          <div className="flex-1 max-w-xs mx-4"><div className="relative"><select value={selectedCoopId} onChange={(e) => setSelectedCoopId(e.target.value)} className="w-full appearance-none bg-amber-700 border border-amber-500 text-white py-2 px-4 pr-8 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"><option value="all">🏢 Semua Data (Global)</option>{coops.map(coop => (<option key={coop.id} value={coop.id}>🏠 {coop.name}</option>))}</select><div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-amber-200"><svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg></div></div></div>
+          <div className="flex-1 max-w-xs mx-4 space-y-1">
+            <div className="relative"><select value={selectedCoopId} onChange={(e) => setSelectedCoopId(e.target.value)} className="w-full appearance-none bg-amber-700 border border-amber-500 text-white py-2 px-4 pr-8 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"><option value="all">🏢 Semua Data (Global)</option>{coops.map(coop => (<option key={coop.id} value={coop.id}>🏠 {coop.name}</option>))}</select><div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-amber-200"><svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg></div></div>
+            {syncStatus.message && (
+              <div className={`text-[11px] font-medium ${syncStatus.type === 'error' ? 'text-rose-200' : syncStatus.type === 'loading' ? 'text-amber-200' : 'text-emerald-100'}`}>
+                {syncStatus.message}
+              </div>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <button onClick={() => openModal('production')} className="bg-white text-amber-600 px-3 py-2 rounded-lg font-bold text-sm flex items-center gap-1 hover:bg-amber-50 shadow-sm"><PlusCircle size={18} /><span className="hidden sm:inline">Produksi</span></button>
             <button onClick={() => openModal('expense')} className="bg-blue-600 text-white px-3 py-2 rounded-lg font-bold text-sm flex items-center gap-1 hover:bg-blue-700 shadow-sm"><ShoppingBag size={18} /><span className="hidden sm:inline">Pengeluaran</span></button>
